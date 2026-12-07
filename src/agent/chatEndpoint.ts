@@ -10,6 +10,7 @@ import { DEFAULT_MAX_STEPS, getSettings, resolveAllowedCollections, resolveModel
 import { serializeChatError } from '../shared/chatErrors.js'
 import { recordConversationMessages } from '../tools/audit.js'
 import { discoverCollections, isCollectionAllowed } from '../tools/schema.js'
+import { inlineTextAttachments } from './attachments.js'
 import { classifyChatError } from './errors.js'
 import { buildLanguageModel, resolveModelConfigFromEnv } from './provider.js'
 import { buildAgentTools } from './tools.js'
@@ -25,8 +26,9 @@ export const SYSTEM_PROMPT = [
   'after the user has explicitly approved the current proposal.',
   'A user message may include a line like `[Attached: <collection>#<id> "filename"]` — that file has already been',
   'uploaded to that collection by the user, so its id is real and may be used directly in a relationship or upload',
-  'field via propose_layout, with no need to call search_documents for it. Any image attached this way is also',
-  'included inline in the message for you to look at.',
+  'field via propose_layout, with no need to call search_documents for it. Any image or PDF attached this way is also',
+  'included in the message for you to look at, and a text file’s contents follow in an <attachment> block. Of any',
+  'other file you get only that line: ask the user to paste what you need from it rather than guessing its contents.',
 ].join(' ')
 
 export type DocumentContext = { collection: string; id?: number | string }
@@ -112,7 +114,7 @@ export const createChatEndpointHandler = (
 
     const result = streamText({
       abortSignal,
-      messages: await convertToModelMessages(body.messages),
+      messages: await convertToModelMessages(inlineTextAttachments(body.messages)),
       model,
       stopWhen: [stepCountIs(maxSteps), hasToolCall('apply_proposal')],
       system: buildSystemPrompt(documentContext),

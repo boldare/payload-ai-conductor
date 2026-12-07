@@ -35,7 +35,8 @@ grounded, approval-gated tool layer works two ways: as a **chat panel inside you
 - ✅ **Propose → approve** — writes only happen after explicit human sign-off, in chat or over MCP.
 - 🔌 **Zero-touch adoption** — works on any collection with a `blocks` field, no schema changes required.
 - 🔑 **BYOK, model-agnostic** — bring your own Anthropic or OpenAI key, from the admin UI or env vars.
-- 📎 **Attachments** — drop in a reference image for a block, or a brief for context — the agent can use both.
+- 📎 **Attachments** — drop in a reference image for a block, or a brief (text, Markdown, CSV, JSON or PDF) for
+  context — the agent reads both.
 - 🕵️ **Debug mode** — tool-call noise stays hidden by default, one toggle away when you want to see everything.
 - 📜 **Audit trail** — every applied change and conversation is recorded, per user.
 - 🌐 **MCP included** — the same tools, exposed to Claude Desktop, Claude Code, or any MCP client.
@@ -132,7 +133,15 @@ A prominent call-to-action banner. Use mid-page, not at the top.
 
 **In the admin** — click **AI Conductor** in the nav, or **Ask AI Conductor** on any document's edit view for
 page-scoped context (the agent is told which document "this page" is). Attach an image to use it directly in a block,
-or a file just for context.
+or a file just for context. Every attachment is uploaded to an upload collection; what the agent sees of it depends on
+the type:
+
+| Attachment | The agent gets |
+| --- | --- |
+| PNG, JPEG, GIF, WebP | the image |
+| PDF | the document |
+| Text: `.txt`, `.md`, `.csv`, `.json`, `.yaml`, `.xml`, `.html`, SVG | its contents as text, up to 50,000 characters |
+| Anything else (e.g. `.docx`) | only that the file exists — it asks you to paste what it needs |
 
 **Editing existing pages** — the agent reads the page with `get_document` (content plus the `id` of every block),
 then proposes the edit with that document's `id`: changed top-level fields in `data`, and block changes as

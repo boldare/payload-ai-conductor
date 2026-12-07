@@ -210,6 +210,45 @@ describe('chat endpoint', () => {
     expect(systemPrompts[1]).toBe(SYSTEM_PROMPT)
     expect(systemPrompts[2]).toBe(buildSystemPrompt({ collection: 'pages' }))
   })
+
+  test('a text attachment reaches the model as text, an image still as a file', async () => {
+    let userContent: unknown[] = []
+    const mockModel = new MockLanguageModelV4({
+      doStream: async (options) => {
+        const userMessage = options.prompt.find((message) => message.role === 'user')
+        userContent = Array.isArray(userMessage?.content) ? userMessage.content : []
+        return { stream: okStream() }
+      },
+    })
+    const handler = createChatEndpointHandler(
+      { collections: ['pages'], getModelConfig: () => ({ apiKey: 'k', model: 'm', provider: 'anthropic' }) },
+      { buildLanguageModel: () => mockModel },
+    )
+    const brief = `data:text/plain;base64,${Buffer.from('Hitachi Energy: 40,000 employees').toString('base64')}`
+    const messages = [
+      {
+        id: '1',
+        parts: [
+          { text: 'Write an About page\n\n[Attached: media#7 "brief.txt"]', type: 'text' },
+          { type: 'file', filename: 'brief.txt', mediaType: 'text/plain', url: brief },
+          // A data URL: an https one would make the SDK download it, since the mock model takes no URLs.
+          { type: 'file', filename: 'a.png', mediaType: 'image/png', url: 'data:image/png;base64,iVBORw0KGgo=' },
+        ],
+        role: 'user',
+      },
+    ]
+
+    await (await handler(chatRequest({ messages }))).text()
+
+    expect(userContent).toContainEqual(
+      expect.objectContaining({
+        type: 'text',
+        text: '<attachment name="brief.txt" media-type="text/plain">\nHitachi Energy: 40,000 employees\n</attachment>',
+      }),
+    )
+    expect(userContent).toContainEqual(expect.objectContaining({ type: 'file', mediaType: 'image/png' }))
+    expect(userContent).not.toContainEqual(expect.objectContaining({ type: 'file', mediaType: 'text/plain' }))
+  })
 })
 
 describe('preview endpoint (approval card)', () => {
