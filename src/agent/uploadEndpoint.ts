@@ -1,5 +1,6 @@
 import type { PayloadHandler } from 'payload'
 
+import { resolveAttachmentUrl } from '../shared/attachments.js'
 import { uploadAttachment } from '../tools/upload.js'
 
 export const createUploadEndpointHandler = (): PayloadHandler => {
@@ -28,7 +29,6 @@ export const createUploadEndpointHandler = (): PayloadHandler => {
       return Response.json(result, { status: 400 })
     }
 
-    const origin = req.url ? new URL(req.url).origin : ''
-    return Response.json({ ...result, url: result.url ? `${origin}${result.url}` : undefined })
+    return Response.json({ ...result, url: resolveAttachmentUrl(result.url, req.url) })
   }
 }

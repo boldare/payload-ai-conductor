@@ -14,6 +14,7 @@ import type { Activity } from './chatState.js'
 
 import { CHAT_ENDPOINT_PATH, PREVIEW_ENDPOINT_PATH, UPLOAD_ENDPOINT_PATH } from '../../constants.js'
 import { ApprovalCard } from './ApprovalCard.js'
+import { attachmentFilePart } from './attachments.js'
 import { describeChatError } from './chatErrorCopy.js'
 import {
   getActivity,
@@ -40,7 +41,7 @@ type Attachment = {
 /** Textarea grows with its content up to this many lines, then scrolls inside. */
 const COMPOSER_MAX_LINES = 6
 
-const fileToDataUrl = (file: File): Promise<string> =>
+const fileToDataUrl = (file: Blob): Promise<string> =>
   new Promise((resolve, reject) => {
     const reader = new FileReader()
     reader.onload = () => resolve(reader.result as string)
@@ -287,17 +288,8 @@ export const ConductorChatView: React.FC<{ debugMode?: boolean }> = ({ debugMode
     const notes = uploaded.map((a) => `[Attached: ${a.result!.collection}#${a.result!.id} "${a.result!.name}"]`)
     const text = [input.trim(), ...notes].filter(Boolean).join('\n\n')
 
-    // Most model providers only accept HTTPS image URLs, which a local dev server can't offer —
-    // inline the image as a data URL in that case instead of passing the hosted url through.
-    const images = uploaded.filter((a) => a.result!.mimeType.startsWith('image/'))
-    const files = await Promise.all(
-      images.map(async (a) => ({
-        type: 'file' as const,
-        filename: a.result!.name,
-        mediaType: a.result!.mimeType,
-        url: a.result!.url?.startsWith('https://') ? a.result!.url : await fileToDataUrl(a.file),
-      })),
-    )
+    const parts = await Promise.all(uploaded.map((a) => attachmentFilePart(a.file, a.result!, fileToDataUrl)))
+    const files = parts.filter((part) => part !== undefined)
 
     void sendMessage({ files, text })
     setInput('')
